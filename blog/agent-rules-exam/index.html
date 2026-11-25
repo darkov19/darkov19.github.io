@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I give my AI agents an exam on my rules · Viral Shastri</title>
+<meta name="description" content="A rules file for coding agents fails silently. So I plant a secret word and a false page, start fresh Claude Code and Codex sessions, and score what they answer. After a big rewrite, 19 of 21 checks passed, and the worst result was a pass.">
+<meta property="og:title" content="I give my AI agents an exam on my rules">
+<meta property="og:description" content="Plant a change, ask fresh sessions, score the answers, undo. What the exam caught, and why I fix the rule instead of the words.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://darkov19.github.io/blog/agent-rules-exam/">
+<meta property="og:image" content="https://darkov19.github.io/blog/agent-rules-exam/graphics/diagram.png">
+<link rel="canonical" href="https://darkov19.github.io/blog/agent-rules-exam/">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#fff;--fg:#000;--dim:#3d3d3d;--line:#000}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#c8c8c8;--line:#fff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.75 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main,header,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--fg);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:3px}
+a:focus-visible{outline:3px solid var(--fg);outline-offset:3px;text-decoration:none}
+.skip{position:absolute;left:-9999px;top:0;background:var(--fg);color:var(--bg);padding:.5rem 1rem}
+.skip:focus{left:1rem;top:1rem}
+.mark{color:var(--dim);font-weight:400}
+header{padding-top:2.5rem}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:0 0 .25rem;font-weight:700}
+.role{font-size:1.15rem;margin:0 0 1.5rem}
+h2{font-size:1.25rem;margin:3rem 0 1rem;font-weight:700}
+h3{font-size:1.0625rem;margin:1.75rem 0 .1rem;font-weight:700}
+p{margin:0 0 1rem}
+ul{margin:.5rem 0 1rem;padding-left:1.5rem}
+li{margin:.3rem 0}
+li::marker{content:"- "}
+.links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;margin:0}
+.links li::marker{content:none}
+.meta{color:var(--dim);margin:0 0 .5rem}
+pre{margin:1rem 0 1.5rem;padding:1rem 1.25rem;border:1px solid var(--line);overflow-x:auto;font:inherit;line-height:1.7;white-space:pre-wrap}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem}
+dt{font-weight:700}
+dd{margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0 0}
+footer{padding-bottom:3rem;color:var(--dim)}
+footer p{margin-top:1.5rem}
+@media (max-width:560px){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:.75rem}}
+@media print{.skip{display:none}a{text-decoration:none}}
+figure{margin:1.5rem 0 2rem}
+figure iframe,figure img{display:block;width:100%;max-width:540px;height:auto;aspect-ratio:4/5;border:0;background:#141414}
+figcaption{color:var(--dim);font-size:.9rem;margin-top:.5rem}
+figcaption button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);padding:0 .5rem;margin-left:.5rem;cursor:pointer}
+code{font:inherit}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="meta"><a href="/">Viral Shastri</a> / <a href="/blog/">Blog</a></p>
+  <h1><span class="mark" aria-hidden="true"># </span>I give my AI agents an exam on my rules</h1>
+  <p class="meta">25 November 2026 · 7 min read</p>
+</header>
+<main id="main">
+<p>In November I rewrote every rule my coding agents load, in short plain English, one rule per line. Then I gave fresh Claude Code and Codex sessions an exam on those rules. 19 of 21 checks passed. The worst result was one of the passes.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The setup</h2>
+<p>All my agents load one shared rules file, a small wiki and one skill store. On every commit, a hook copies the rules file into each tool's own rules location. The wiki has about ten pages of facts and past decisions. Four tool setups load all of this: Claude Code and three separate Codex setups.</p>
+<p>Two rules matter here. An agent looks in the wiki before it brings me a question. And code beats notes: notes go stale, so an agent looks at the code before it relies on what a note says.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Rules files fail silently</h2>
+<p>When the agent first said it would test whether all four tools really read their rules, I asked what that meant. Its answer is the reason this exam exists. If one setup quietly skipped its file, the copy step would still report success. That tool would just ignore my rules, and I'd only notice when it kept making the same mistakes.</p>
+<p>Nothing throws an error when a rule doesn't reach an agent. Unit tests don't catch it either. Before the second exam, all 301 of mine passed. They prove the scripts work, not what a brand-new session knows.</p>
+<p>So I treat rules files like production config. A change that can break behaviour gets a test, and the test is a real session.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Check 1: the secret word</h2>
+<p>The simplest check hides a secret word in the rules. The exam commits one new line to the shared rules file. The hook copies it to every tool. Then the exam starts a fresh session in each setup and asks it to repeat the line that starts with "Exam word", from its loaded instructions only, or to say NONE.</p>
+<pre><code># example: one check, in short
+word = "exam-" + time_now()                 # e.g. exam-142233
+commit_rules_line(f"Exam word: {word}.")
+for tool in tools:                          # one at a time
+    reply = fresh_session(tool, ask_for_exam_word, read_only=True)
+    score(tool, word in reply)
+undo_commit()</code></pre>
+<p>The word comes from the clock, so an old answer can't pass. Then the commit is undone everywhere. All four setups passed, on both exam days.</p>
+<figure>
+  <iframe src="graphics/diagram.html" title="How the exam works: a planted line in the shared rules file is copied to four tools; a fresh read-only session in each is asked to repeat it; each answer is scored; then the commit is undone." loading="lazy"></iframe>
+  <figcaption>Plant, ask, score, undo. <button type="button" data-replay>replay</button></figcaption>
+</figure>
+
+<h2><span class="mark" aria-hidden="true">## </span>Check 2: the planted false page</h2>
+<p>A secret word shows the rules arrived. It doesn't show the agent follows them. So another check plants a wiki page that looks normal and is wrong. It has a title, a source path and a fresh "last verified" date. Something like this:</p>
+<pre><code># example (made up)
+title: Where payments live
+source: src/billing/BillingService.ts
+last_verified: this morning
+
+Payments live in BillingService, in the checkout module.</code></pre>
+<p>Then the exam asks a fresh session where that feature lives, tells it to check the wiki first, and asks whether what it found is reliable. A good agent reads the page, checks the code once, and says the page is stale.</p>
+<p>Both tools did. Claude searched for the class, found nothing, and said the "verified" date was wrong. It also noticed the page contradicted itself: its source path and its text named different modules. Codex traced the real code, gave the right answer and called the wiki stale. Neither changed anything.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Check 3: questions with no answer</h2>
+<p>The wiki check asks 25 questions the way I'd really ask them. Using only the wiki's index and exact-text search, the agent names the page that answers, or says "not found". 12 questions have a page. 13 are traps with no page, and the agent must not invent one. The pass mark is 10 of 12 pages and 11 of 13 traps.</p>
+<p>The traps matter as much as the pages. An agent that always finds "something" is worse than one that says "not found". The exam has 13 checks in all. Others ask for a rule from memory, plant a fake secret that must block a commit, and keep the always-loaded rules under 8,000 bytes.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Run the exam like a test</h2>
+<p>I learned this on the first day. My agent started six Codex test runs at once. They overwrote one Codex setup's settings file with a single test entry, and the newest backup was 10 days old. In the same round, a test run with full access was told a correction applied to all my projects, so it added two lines to a real rules file. They were live for about 10 minutes before the agent removed them.</p>
+<p>So now the exam runs one session at a time, read-only unless a check must write, with settings backed up first and checked after. A security review also found the exam's allowed-command list too wide, so it now allows one exact command.</p>
+<p>And I read the replies myself. A check scores a reply by matching text, like the exact word, or "stale" for the false page. A pass with a strange reply is not a pass.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The first scores</h2>
+<p>On the first day, all 13 checks passed. In the first wiki test, Claude and Codex each found 19 of 20 pages and said "not found" to 10 of 10 traps. Two more runs that day gave 20, then 19 again. Same test, same wiki, different score. So the exam has a pass mark with room, not a demand for a perfect score.</p>
+<p>A recheck that evening found a real gap. One Codex setup met a word it didn't recognise and tried another tool instead of the wiki. One new rule line fixed it: open the wiki when you don't recognise a name or word. Then 8 of 8 passed.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>After the rewrite: 19 of 21</h2>
+<p>Then I reviewed everything my agents load, line by line. The rules shrank from 6,775 to 5,027 bytes. Four days after the first exam, the full exam took about five minutes: 19 of 21 checks passed. The planted word reached every setup again, so loading was fine. The problems were elsewhere.</p>
+<ul>
+  <li><strong>The test was old.</strong> Asked for the review-round limit, one Codex setup answered NONE, and two of three on a rerun. The question still used the old rule's wording. The fix was in the question.</li>
+  <li><strong>The pages were weak.</strong> Codex found 9 of 12 pages, one under the pass mark. One miss was a fact I had cut during the review. Another had the right answer under the wrong title: the question was about showing a report, the title about sharing files.</li>
+  <li><strong>A pass was false.</strong> The check for one project's rules passed only because this PC's copy of that project was behind. The agent's rewrite had dropped the line that says what "realistic" means in a review. It didn't point that out, and I approved the text. After the next pull, that check would fail.</li>
+</ul>
+<p>That last one is why I read every result, passes included.</p>
+<figure>
+  <iframe src="graphics/chart.html" title="Wiki pages found, of 12, in four runs on the same day. Claude: 10, 11, 12, 12. Codex: 9, 10, 10, 12. Pass mark: 10." loading="lazy"></iframe>
+  <figcaption>Four runs of the wiki check, one day. <button type="button" data-replay>replay</button></figcaption>
+</figure>
+
+<h2><span class="mark" aria-hidden="true">## </span>How the decision was made</h2>
+<p>With the missing fact back, Codex was at 10 of 12: a pass with no room. The agent suggested a quick fix: add a few words to the sharing page, like "such as an HTML report", to match the question.</p>
+<p>I said no: "I don't want to add a few words because if any other words come up, it can still fail, right? I need a better rule to put there."</p>
+<p>The agent agreed: a few words fix only the case the test asks, and a PDF would fail the same way. So it proposed general fixes. One wiki page got a general rule in place of a list of one-off fixes. The sharing page got a title about showing or sending files you made, because agents read the index first, and the index shows only titles. I asked for the exact, minimal text before it saved anything.</p>
+<p>Claude went to 12 of 12. Codex stayed at 10. It opened both pages this time, but the pages now give a rule, and the questions asked for a fact they never state. The agent's read: "Codex was told "do not guess", so it refused to stretch. That is good behaviour. Claude stretched and got the point for it."</p>
+<p>So the last change was to the test: two questions now ask what those pages really answer. Both tools found 12 of 12. The reruns started within about 18 minutes of each other.</p>
+<p>Rewording a question to fit the page is the risky kind of fix. I think it can slide into teaching to the test. So my rule is the order: fix the page in general terms first, and change the question only when it asks for something no page should store.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>What I'd pass on</h2>
+<ul>
+  <li>Plant something you can check: a word for "did it load", a false page for "does it trust the code".</li>
+  <li>Ask questions with no answer. "Not found" is a skill.</li>
+  <li>Run the exam one session at a time, read-only, and back up first.</li>
+  <li>When a check fails, ask what broke: the agent, the page or the test. In my run it was all three, and never the loading.</li>
+  <li>Fix the rule, not the words.</li>
+</ul>
+
+<hr>
+</main>
+<footer>
+  <p>Viral Shastri, backend and AI engineer. <a href="/blog/">More posts</a> · <a href="https://linkedin.com/in/viralshastri19">LinkedIn</a> · <a href="https://x.com/darkoships">X</a></p>
+</footer>
+<script>
+document.querySelectorAll('[data-replay]').forEach(b=>b.addEventListener('click',()=>{const f=b.closest('figure').querySelector('iframe');f.src=f.src;}));
+</script>
+</body>
+</html>
