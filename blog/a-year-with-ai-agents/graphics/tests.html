@@ -27,7 +27,7 @@
 <svg id="c" viewBox="0 0 1080 1350" role="img" aria-label="Line chart: test count rose from 41 on 24 March to 755 on 8 April, in 14 counts"></svg>
 <script>
   const POINTS = [['03-24 14:14', 41], ['03-24 20:21', 77], ['03-25 01:20', 91], ['03-25 15:38', 115], ['03-25 17:39', 132], ['03-26 17:25', 190], ['03-26 23:38', 225], ['03-27 21:14', 241], ['03-30 23:27', 291], ['04-01 17:17', 360], ['04-02 21:49', 435], ['04-04 12:00', 535], ['04-07 16:58', 626], ['04-08 03:48', 755]];
-  const TITLE = '41 to 755 tests in 15 days', SUB = 'One count per review round, on a client web app', NOTE = 'A dev agent, a review agent, and me pasting between them.';
+  const TITLE = '41 to 755 tests in 15 days', SUB = 'One count per review round, on a web app I built', NOTE = 'A dev agent, a review agent, and me pasting between them.';
   const svg = document.getElementById('c'), NS = 'http://www.w3.org/2000/svg';
   const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; svg.appendChild(e); return e; };
   const t = s => { const [md, hm] = s.split(' '), [m, d] = md.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return Date.UTC(2026, m - 1, d, h, mi); };

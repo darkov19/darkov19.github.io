@@ -77,7 +77,7 @@ code{font:inherit}
 </figure>
 
 <h2><span class="mark" aria-hidden="true">## </span>1. From me in the middle to scripts and worktrees</h2>
-<p>In March I built a client web app story by story with two sessions. A review session ran three sub-agents. A separate dev session fixed what they found. I pasted the dev's reply into the reviewer, and the findings back into the dev.</p>
+<p>In March I built a web app story by story with two sessions. A review session ran three sub-agents. A separate dev session fixed what they found. I pasted the dev's reply into the reviewer, and the findings back into the dev.</p>
 <p>It worked. Tests went from 41 to 755 in 15 days, and the reviews found real bugs: a race between a delete and a sync that was just starting, and daily stats that a retry could count twice. But the loop moved only as fast as I could read and paste. One story at a time, and only while I sat at the desk.</p>
 
 <figure>
@@ -85,7 +85,7 @@ code{font:inherit}
   <figcaption>The 14 test counts the dev agent reported, one per review round. <button type="button" data-replay>replay</button></figcaption>
 </figure>
 
-<p>So I took myself out of every step I kept repeating. In April, shipping a story to the client meant the same steps each time. In one evening I put them into one shell script: the file list from the story's spec, the checks, lint, the merge request and a rollback. In May I gave each story its own git worktree, a separate checkout of the same repo, and four stories ran at once. In July one orchestrator thread took the place I used to hold. It handed each build, review and fix pass to a fresh sub-agent, with one commit per story.</p>
+<p>So I took myself out of every step I kept repeating. In April, shipping each story meant the same steps each time. In one evening I put them into one shell script: the file list from the story's spec, the checks, lint, the merge request and a rollback. In May I gave each story its own git worktree, a separate checkout of the same repo, and four stories ran at once. In July one orchestrator thread took the place I used to hold. It handed each build, review and fix pass to a fresh sub-agent, with one commit per story.</p>
 <p><strong>Agents make the judgment calls. Scripts do the fixed steps. Each agent gets its own worktree.</strong></p>
 
 <h2><span class="mark" aria-hidden="true">## </span>2. From trusting the report to checking the result</h2>
