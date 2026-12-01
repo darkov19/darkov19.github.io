@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI can hear me. It cannot save. · Viral Shastri</title>
+<meta name="description" content="In my own expense app a voice model listens and prepares an entry, but it has no save tool. How code decides, why I dropped the spoken yes, and what the model never hears.">
+<meta property="og:title" content="My AI can hear me. It cannot save.">
+<meta property="og:description" content="The model proposes. My code decides. Why a voice model in my expense app has no save tool, and why I dropped the spoken yes.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://darkov19.github.io/blog/voice-cannot-write/">
+<meta property="og:image" content="https://darkov19.github.io/blog/voice-cannot-write/graphics/diagram.png">
+<link rel="canonical" href="https://darkov19.github.io/blog/voice-cannot-write/">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#fff;--fg:#000;--dim:#3d3d3d;--line:#000}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#c8c8c8;--line:#fff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.75 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main,header,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--fg);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:3px}
+a:focus-visible{outline:3px solid var(--fg);outline-offset:3px;text-decoration:none}
+.skip{position:absolute;left:-9999px;top:0;background:var(--fg);color:var(--bg);padding:.5rem 1rem}
+.skip:focus{left:1rem;top:1rem}
+.mark{color:var(--dim);font-weight:400}
+header{padding-top:2.5rem}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:0 0 .25rem;font-weight:700}
+.role{font-size:1.15rem;margin:0 0 1.5rem}
+h2{font-size:1.25rem;margin:3rem 0 1rem;font-weight:700}
+h3{font-size:1.0625rem;margin:1.75rem 0 .1rem;font-weight:700}
+p{margin:0 0 1rem}
+ul{margin:.5rem 0 1rem;padding-left:1.5rem}
+li{margin:.3rem 0}
+li::marker{content:"- "}
+.links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;margin:0}
+.links li::marker{content:none}
+.meta{color:var(--dim);margin:0 0 .5rem}
+pre{margin:1rem 0 1.5rem;padding:1rem 1.25rem;border:1px solid var(--line);overflow-x:auto;font:inherit;line-height:1.7;white-space:pre-wrap}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem}
+dt{font-weight:700}
+dd{margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0 0}
+footer{padding-bottom:3rem;color:var(--dim)}
+footer p{margin-top:1.5rem}
+@media (max-width:560px){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:.75rem}}
+@media print{.skip{display:none}a{text-decoration:none}}
+figure{margin:1.5rem 0 2rem}
+figure iframe,figure img{display:block;width:100%;max-width:540px;height:auto;aspect-ratio:4/5;border:0;background:#141414}
+figcaption{color:var(--dim);font-size:.9rem;margin-top:.5rem}
+figcaption button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);padding:0 .5rem;margin-left:.5rem;cursor:pointer}
+code{font:inherit}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="meta"><a href="/">Viral Shastri</a> / <a href="/blog/">Blog</a></p>
+  <h1><span class="mark" aria-hidden="true"># </span>My AI can hear me. It cannot save.</h1>
+  <p class="meta">1 December 2026 · 6 min read</p>
+</header>
+<main id="main">
+<p>In my own expense app I can say a payment out loud. A voice model listens, asks a question if something is unclear, and prepares an entry. It cannot save it. It has no save tool. Here is why, and the four days it took to get the confirmation right.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Why voice</h2>
+<p>Logging a payment while busy felt like too much work. I wanted to say it and be done. That put an AI between my voice and my money, so the first question was not "how do I make it accurate". It was "what is it allowed to do".</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The boundary</h2>
+<p>The model has tools that only prepare and revise a candidate entry. Everything after that is my code.</p>
+<ul>
+  <li>It turns the amount into an exact whole number in the smallest currency unit.</li>
+  <li>It matches names to the people and accounts I already have.</li>
+  <li>Another currency, a date in the future, a name I have never used, or two possible matches do not get a guess. They become a question.</li>
+</ul>
+<p>The app treats the model's proposal as untrusted input, like a form field. It prepares the entry again against my real records and draws the review card itself. The text on the card comes from my data, not from the model's sentence. The save goes through the same path as an entry I type by hand, and a replayed save is recognised as already done.</p>
+<figure>
+  <img src="graphics/diagram.png" alt="Flow: I speak, the voice model prepares only, my code parses, matches and checks, the card is built from my own records, and after 8 seconds without a correction the entry saves. A correction restarts the 8 seconds.">
+  <figcaption>The model proposes. My code builds the card and saves. The amounts on the card are made up.</figcaption>
+</figure>
+
+<h2><span class="mark" aria-hidden="true">## </span>The yes</h2>
+<p>Deciding who may write was the easy part. The hard part was how I confirm an entry.</p>
+<h3>Way one: the model reads it back, I say yes</h3>
+<p>A review the same evening found a trap. The transcript of what I say arrives in pieces, and a "don't" can be split across two of them. So I looked for a refusal in every reading of the pieces: joined as received, joined with spaces, and each piece alone. Any "no" wins. But a "yes" counted only in the text exactly as received, because putting spaces between pieces can make a yes I never said. Read refusals loosely and consent strictly.</p>
+<p>In use it needed echo and timing rules that made confirming slow.</p>
+<h3>Way two: the phone reads it back, I say yes</h3>
+<p>Next the phone read the entry aloud in its own voice and listened for one short answer on the device. The voice session closed as soon as the entry was prepared. It felt mechanical: a robot voice, a beep, a second listener. A read-back could count as my answer, and my own yes sometimes did not register.</p>
+<h3>Way three: no yes at all</h3>
+<p>Then I asked a different question. I wrote to the agent: "what if we do something that doesn't need me to say yes?" I would see the card, and if it was wrong I would say so.</p>
+<p>That is how it works now. The card appears marked as saving. If I say nothing for 8 seconds, it saves. If I speak a correction, the card is replaced and the 8 seconds start again. I can also say I am done, or tap Save now, and Undo drops it. The model stays quiet once the card is up and does not read anything back. The yes detection and its echo rules were deleted.</p>
+<figure>
+  <img src="graphics/quote.png" alt="My message: what if we do something that doesn't need me to say yes? Three things make that safe: a card I can see, eight seconds to correct it, and undo.">
+  <figcaption>One question removed a whole class of code.</figcaption>
+</figure>
+<p>The price is real. Without a spoken yes, a misheard amount or name is saved unless I look at the card in time. Names, "fifteen" against "fifty" and a mix of two languages are the risks. The card stays on screen after it saves so a glance is easy, and a voice entry saved today can be fixed or removed by voice. My read: that is the right trade for my own money in a personal app. I would not pick it for someone else's.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>What the model never hears</h2>
+<p>Balances, bank and payment identifiers, statements and purchase names are never sent. Names of people go only as spelling hints, because unfamiliar names were misheard without them.</p>
+<p>One review found a quieter leak. If the model's replies changed with what a person owes, then asking again and again could read a number out of it. So replies never depend on a balance. An amount over the limit is explained on my screen and refused at save, and the model hears only that the save failed.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>What it costs</h2>
+<p>The voice API bills per turn, and each turn re-bills the whole conversation, earlier audio included. That shaped the design:</p>
+<ul>
+  <li>A session ends after 15 seconds of silence, or at 90 seconds.</li>
+  <li>The instructions and tool definitions are short, because they are billed again on every turn.</li>
+  <li>Questions with a fixed answer, such as a category, who it is for, or need or want, are buttons settled on the phone with no model turn.</li>
+  <li>A cost log keeps the provider's token counts, never the words, so I can see what an entry costs. I have no before-and-after number to give you.</li>
+</ul>
+
+<h2><span class="mark" aria-hidden="true">## </span>What I'd pass on</h2>
+<ul>
+  <li>Give the model a prepare tool, never a save tool. Let code you trust parse, match, check and save.</li>
+  <li>Treat what the model says as input. Check it against real records, and build the confirmation from your own data.</li>
+  <li>Read a refusal loosely and a consent strictly.</li>
+  <li>Ask whether the yes is needed. A glance at a card can replace it, if the card stays in view and undo is one tap.</li>
+  <li>Ask what repeated questions could read out of your model's replies.</li>
+  <li>If it bills per turn, keep sessions short and instructions shorter.</li>
+</ul>
+
+<hr>
+</main>
+<footer>
+  <p>Viral Shastri, backend and AI engineer. <a href="/blog/">More posts</a> · <a href="https://linkedin.com/in/viralshastri19">LinkedIn</a> · <a href="https://x.com/darkoships">X</a></p>
+</footer>
+</body>
+</html>
