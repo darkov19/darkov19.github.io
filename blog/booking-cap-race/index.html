@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A day allowed 5 bookings. My code could save more. · Viral Shastri</title>
+<meta name="description" content="A check-then-write race in a Node.js and MongoDB backend, why I left it for a while, the three fixes I weighed, and the edge cases inside the one I picked.">
+<meta property="og:title" content="A day allowed 5 bookings. My code could save more.">
+<meta property="og:description" content="Count, compare, save: three correct steps in the wrong shape. The fix was one MongoDB update that checks and counts at once.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://darkov19.github.io/blog/booking-cap-race/">
+<meta property="og:image" content="https://darkov19.github.io/blog/booking-cap-race/graphics/spot-the-bug.png">
+<link rel="canonical" href="https://darkov19.github.io/blog/booking-cap-race/">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#fff;--fg:#000;--dim:#3d3d3d;--line:#000}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#c8c8c8;--line:#fff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.75 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main,header,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--fg);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:3px}
+a:focus-visible{outline:3px solid var(--fg);outline-offset:3px;text-decoration:none}
+.skip{position:absolute;left:-9999px;top:0;background:var(--fg);color:var(--bg);padding:.5rem 1rem}
+.skip:focus{left:1rem;top:1rem}
+.mark{color:var(--dim);font-weight:400}
+header{padding-top:2.5rem}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:0 0 .25rem;font-weight:700}
+h2{font-size:1.25rem;margin:3rem 0 1rem;font-weight:700}
+p{margin:0 0 1rem}
+ul,ol{margin:.5rem 0 1rem;padding-left:1.5rem}
+li{margin:.3rem 0}
+ul li::marker{content:"- "}
+.meta{color:var(--dim);margin:0 0 .5rem}
+pre{margin:1rem 0 1.5rem;padding:1rem 1.25rem;border:1px solid var(--line);overflow-x:auto;font:inherit;line-height:1.7;white-space:pre-wrap}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0 0}
+footer{padding-bottom:3rem;color:var(--dim)}
+footer p{margin-top:1.5rem}
+@media print{.skip{display:none}a{text-decoration:none}}
+figure{margin:1.5rem 0 2rem}
+figure img{display:block;width:100%;max-width:540px;height:auto;aspect-ratio:4/5;border:0;background:#141414}
+figcaption{color:var(--dim);font-size:.9rem;margin-top:.5rem}
+code{font:inherit}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="meta"><a href="/">Viral Shastri</a> / <a href="/blog/">Blog</a></p>
+  <h1><span class="mark" aria-hidden="true"># </span>A day allowed 5 bookings. My code could save more.</h1>
+  <p class="meta">3 December 2026 · 6 min read</p>
+</header>
+<main id="main">
+<p>In a Node.js and MongoDB backend I built, each resource can take a limited number of bookings per day. The code that kept that limit had a race in it. I knew about the race, left it alone on purpose for a while, and fixed it the day the limit became a setting.</p>
+<p>This post is the bug, why I waited, the three fixes I weighed, the one I picked, and the small edge cases hiding inside it.</p>
+
+<figure>
+  <img src="graphics/spot-the-bug.png" alt="Example JavaScript that counts the bookings for a day, returns 'day is full' at 5, and otherwise inserts a booking. Below: 10 requests arrive at the same moment. How many can be saved?" loading="lazy" width="1080" height="1350">
+  <figcaption>Example code with the same shape as the real bug.</figcaption>
+</figure>
+
+<h2><span class="mark" aria-hidden="true">## </span>The bug</h2>
+<p>The old code did three things: count the day's bookings, compare the total with the limit, then save. Here is the same shape as a short example:</p>
+<pre><code>// example, not real code
+const n = await bookings.countDocuments({ day });
+if (n &gt;= 5) return "day is full";
+await bookings.insertOne({ day, user });</code></pre>
+<p>Each line is correct on its own. The problem is the gap between the count and the save. Say the limit is 5 and 4 bookings exist:</p>
+<ol>
+  <li>Request A counts 4. There is room.</li>
+  <li>Request B counts 4. There is room.</li>
+  <li>A saves. The day has 5.</li>
+  <li>B saves. The day has 6.</li>
+</ol>
+<p>Node.js runs one piece of JavaScript at a time, so this can feel safe. It is not. Every <code>await</code> is a pause, and other requests run during it. The count is an <code>await</code>. So is the save. Two requests that arrive together can both sit in that gap.</p>
+<p>This shape has a name: check-then-write, or "time of check to time of use". Any time code reads a value and then writes based on it, another request can change the value in between.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Why I left it</h2>
+<p>A code review found the race, and I wrote it down as an accepted risk. Traffic was low, and every resource had the same default limit of 50. The note also named the day to fix it: the day the limit becomes a setting per resource.</p>
+<p>I like this kind of note. "We know about it" is easy to forget. "We fix it when X ships" has a date attached, and the date came.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Three ways to fix it</h2>
+<p><strong>A transaction around the count and the save.</strong> This is the first answer most people reach for. In MongoDB, transactions need a replica set, and that backend ran on a single database instance. They are also slower, and they had the biggest setup cost of the three. I said no.</p>
+<p><strong>A unique number for each booking.</strong> Each booking for a day takes a number from 1 to 5, and a unique index on resource, day and number refuses a sixth. But something has to hand out those numbers, and that step needs its own atomic counter. The race only moves. A cancel also leaves a hole in the numbers, and filling holes is a new problem. No.</p>
+<p><strong>One counter per resource and day, changed by one conditional update.</strong> "Add 1 to the count, but only if the count is below the limit." If nothing matches, the day is full. I picked this one the day before it shipped.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The fix</h2>
+<pre><code>// example, not real code
+const slot = await counters.findOneAndUpdate(
+  { resource, day, count: { $lt: limit } },
+  { $inc: { count: 1 } },
+  { upsert: true, new: true }
+);
+if (!slot) return "day is full";</code></pre>
+<p>MongoDB changes a single document atomically. The filter and the update run as one step on the counter, so no other request can get between "is there room?" and "take it". Ten requests can arrive together. The database lines them up on that one document, and only five of them find a count below 5.</p>
+<p>A cancel gives the slot back the same way: subtract 1, but only if the count is above 0. A reschedule gives back the old day and claims the new one. The same change replaced the old check in several places, so the paths that add, move or cancel a booking all go through the counter.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Edge case 1: the first booking of a day</h2>
+<p>The counter does not exist until someone books that day. <code>upsert</code> creates it. But two first bookings can arrive together and both try to create it. A unique index on resource and day lets only one of them in. The other gets a duplicate-key error, and the code retries once without <code>upsert</code>. By then the counter exists, so the retry is a normal conditional update.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Edge case 2: a full day</h2>
+<p>This one is my reading of the code, and it is the line I would point a reviewer at. On a full day the filter matches nothing, because the count is not below the limit. With <code>upsert</code> on, "matches nothing" means "insert a new one". So a request for a full day tries to create a second counter for the same resource and day.</p>
+<p>The unique index refuses it. The code catches the duplicate-key error, retries without <code>upsert</code>, the filter still matches nothing, and the answer is "day is full". Correct, but only because of the index. Without it, a full day would quietly get a second counter starting at 1, and the limit would start over. The unique index is not a nice extra here. It is what keeps a full day full.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Edge case 3: the booking fails after the claim</h2>
+<p>The slot is claimed first, then the booking is written. If the booking write fails, for example because another request changed the same record first, the slot must go back. Otherwise the counter says 5 while the day has 4 real bookings.</p>
+<p>A test forced that: 2 requests for the same booking record at the same moment. One won. The other was refused, gave its slot back, and the counter ended at 1, not 2.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The test</h2>
+<p>Then the test that mattered. A local copy of the backend with a real database, a limit of 5 for one resource and one day, and 10 booking requests fired in parallel:</p>
+<ul>
+  <li>5 saved.</li>
+  <li>5 refused with "day is full".</li>
+  <li>The counter ended at 5, with 5 active bookings.</li>
+</ul>
+<p>All 10 finished within about 100 ms, so they really were in flight together. A test that sends requests one after another would pass with the old code too. Only a test that sends them at the same moment can tell the two apart.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>What I keep from it</h2>
+<ul>
+  <li>When code reads a number and then writes based on it, ask what happens if another request runs in between.</li>
+  <li>More checks in my code would not have helped. Each request only knows what it read. The database is the one place that sees both, so the condition belongs inside the write.</li>
+  <li>When the database refuses something, find out which rule did the refusing. Here it was the unique index, not the filter I was looking at.</li>
+  <li>An accepted risk is fine if it has a trigger to fix it written next to it.</li>
+</ul>
+<p>Where in your own code do you check first and write second?</p>
+
+<hr>
+</main>
+<footer>
+  <p>Viral Shastri, backend and AI engineer. <a href="/blog/">More posts</a> · <a href="https://linkedin.com/in/viralshastri19">LinkedIn</a> · <a href="https://x.com/darkoships">X</a></p>
+</footer>
+</body>
+</html>
