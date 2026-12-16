@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A sync job that fails halfway must not start over or count twice · Viral Shastri</title>
+<meta name="description" content="A background job reads up to thousands of pages from a paid API. How I made it safe to retry: steps of 50 pages, events written per run, and daily counts recounted from facts.">
+<meta property="og:title" content="A sync job that fails halfway must not start over or count twice">
+<meta property="og:description" content="Steps of 50 pages, events written per run, and daily counts recounted from facts. My first version was wrong in two places.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://darkov19.github.io/blog/retry-safe-sync-jobs/">
+<meta property="og:image" content="https://darkov19.github.io/blog/retry-safe-sync-jobs/graphics/sync-steps.png">
+<link rel="canonical" href="https://darkov19.github.io/blog/retry-safe-sync-jobs/">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#fff;--fg:#000;--dim:#3d3d3d;--line:#000}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#c8c8c8;--line:#fff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.75 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main,header,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--fg);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:3px}
+a:focus-visible{outline:3px solid var(--fg);outline-offset:3px;text-decoration:none}
+.skip{position:absolute;left:-9999px;top:0;background:var(--fg);color:var(--bg);padding:.5rem 1rem}
+.skip:focus{left:1rem;top:1rem}
+.mark{color:var(--dim);font-weight:400}
+header{padding-top:2.5rem}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.15;margin:0 0 .25rem;font-weight:700}
+.role{font-size:1.15rem;margin:0 0 1.5rem}
+h2{font-size:1.25rem;margin:3rem 0 1rem;font-weight:700}
+h3{font-size:1.0625rem;margin:1.75rem 0 .1rem;font-weight:700}
+p{margin:0 0 1rem}
+ul{margin:.5rem 0 1rem;padding-left:1.5rem}
+li{margin:.3rem 0}
+li::marker{content:"- "}
+.links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;margin:0}
+.links li::marker{content:none}
+.meta{color:var(--dim);margin:0 0 .5rem}
+pre{margin:1rem 0 1.5rem;padding:1rem 1.25rem;border:1px solid var(--line);overflow-x:auto;font:inherit;line-height:1.7;white-space:pre-wrap}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem}
+dt{font-weight:700}
+dd{margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0 0}
+footer{padding-bottom:3rem;color:var(--dim)}
+footer p{margin-top:1.5rem}
+@media (max-width:560px){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:.75rem}}
+@media print{.skip{display:none}a{text-decoration:none}}
+figure{margin:1.5rem 0 2rem}
+figure iframe,figure img{display:block;width:100%;max-width:540px;height:auto;aspect-ratio:4/5;border:0;background:#141414}
+figcaption{color:var(--dim);font-size:.9rem;margin-top:.5rem}
+figcaption button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);padding:0 .5rem;margin-left:.5rem;cursor:pointer}
+code{font:inherit}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="meta"><a href="/">Viral Shastri</a> / <a href="/blog/">Blog</a></p>
+  <h1><span class="mark" aria-hidden="true"># </span>A sync job that fails halfway must not start over or count twice</h1>
+  <p class="meta">16 December 2026 · 6 min read</p>
+</header>
+<main id="main">
+<p>I built a Next.js and PostgreSQL app in TypeScript with one background job at its heart. The job reads a long list of accounts from a paid third-party data API, page by page, compares it with the list it saved last time, and stores the changes as events and daily counts.</p>
+
+<p>The API returns about 25 entries a page, and each page costs about 2 request units. A list of 50,000 entries is 2,000 pages. The larger limits in the app went to 20,000 and 40,000 pages. So a single run can take a while, and somewhere in those pages, something will fail: a timeout, a rate limit, a database hiccup.</p>
+
+<p>The job runs on a durable job runner. You split the work into steps. The runner saves the result of each finished step, and when the job fails, it retries. On a retry it replays the saved steps instead of running them again. That gives you a lot for free, but only if you cut the steps in the right places and every step is safe to run twice.</p>
+
+<p>This is the design I ended with, and the two places where my first version was wrong.</p>
+
+<figure>
+  <img src="graphics/sync-steps.png" alt="Pages fetched in saved steps of 50. An example failure in the step for pages 1950 to 1999 retries from 1950, not page 0. Four parts: fetch in steps of 50 pages, write events per run, recount daily counts from events, and a failure handler after 3 failed retries." loading="lazy" width="1080" height="1350">
+  <figcaption>The four parts of the job. The failure point is an example.</figcaption>
+</figure>
+
+<h2><span class="mark" aria-hidden="true">## </span>The first version: one big step</h2>
+
+<p>The plan for the job asked for one durable step per page. The first code did something simpler: it put the whole crawl of each list inside one step.</p>
+
+<p>A code review caught what that means. A step is all or nothing. If page 1,999 fails (an example), the whole step fails, and the retry starts again at page 0. Every page before the failure is fetched and paid for again.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Steps of 50 pages</h2>
+
+<p>The fix was to cut the crawl into steps of 50 pages. Each step fetches its pages, then returns the rows, the next cursor and its counters as the step result. The runner saves that result.</p>
+
+<pre><code>// example, not real code
+let cursor: string | null = null;
+for (let chunk = 0; chunk * 50 &lt; pageCap; chunk++) {
+  const result = await step.run(`fetch-chunk-${chunk}`, () =&gt;
+    fetchPages(cursor, 50) // returns rows, nextCursor, done
+  );
+  cursor = result.nextCursor;
+  if (result.done) break;
+}</code></pre>
+
+<p>Now a failure at page 1,999 (the same example) retries only the step for pages 1,950 to 1,999. The 39 steps before it come back from the runner's saved results.</p>
+
+<p>Why 50 and not 1, as the plan said? Every saved step is replayed on every retry, so a job with thousands of tiny steps pays for that on each retry. 50 pages a step was the balance between losing little work on a failure and replaying little on a retry.</p>
+
+<p>One detail matters here: the cursor and the counters come out of the step's saved result, not from variables the step changed as a side effect. On a replay, the step's code does not run again. Only its return value comes back. Anything the next step needs must be in that return value.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>Writing events so a retry is harmless</h2>
+
+<p>Each run turns the differences between the old list and the new one into events: added, removed. The write step is keyed by the run. It deletes any events this run already wrote, then inserts them all again. Run it once or three times, and you get the same rows.</p>
+
+<p>A later review found a gap. If a run failed after writing its events, those events stayed behind. They would show up in the activity list and in the daily counts, for a run that never finished. So the failure path now deletes that run's events before it marks the run as failed.</p>
+
+<p>The same review found that several critical database writes never checked the error the database library returned. With that library, a failed query often comes back as an error value, not as a thrown exception. So a write could fail, the step would return as if all was well, and the runner would save it as done. Each of those writes now checks the error and throws, so the runner retries the step.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>The daily count, wrong twice</h2>
+
+<p>This is the part I would show anyone building a job like this.</p>
+
+<p>The first code kept a daily count the obvious way: read today's row, add this run's numbers, write it back.</p>
+
+<pre><code>-- example: not safe to retry
+UPDATE daily_counts SET added = added + 12
+WHERE account_id = $1 AND day = current_date;</code></pre>
+
+<p>The review pointed out the problem. If the database write commits, but the step fails before the runner records it as done, the retry adds the same 12 again. The count is now wrong for good.</p>
+
+<p>My first fix was to stop adding and overwrite the row with this run's numbers instead. A retry writes the same values, so it is safe. But the next review found the new bug: if the account syncs twice in one day, the second run erases the first run's numbers. The count is now too low.</p>
+
+<p>The fix that worked: never store a total you add to. Store the facts, and compute the total from them. On every run, the job recounts today's events and writes the result.</p>
+
+<pre><code>-- example: safe to retry, and adds up across runs
+INSERT INTO daily_counts (account_id, day, added)
+SELECT $1, current_date, count(*)
+FROM events
+WHERE account_id = $1 AND kind = 'added' AND day = current_date
+ON CONFLICT (account_id, day) DO UPDATE SET added = EXCLUDED.added;</code></pre>
+
+<p>Because the events themselves are written once per run, the recount gives the same answer on a retry. And because it counts every event of the day, a second run adds to the first instead of erasing it. A test now checks the exact counts that come out of a set of events.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>When the data is incomplete</h2>
+
+<p>Retries are not the only way to get wrong numbers. A partial list is worse. If the job compared half a list with the full list it saved last time, it would report removals that never happened.</p>
+
+<p>So the job has a few guards:</p>
+
+<ul>
+  <li>If the page cap runs out before the list ends, the job skips the comparison for that run.</li>
+  <li>A "not found" answer from the API counts as an empty list only on the first page. In the middle of a crawl it is an error, not the end of the list.</li>
+  <li>The API can return the same row on two pages, so rows are de-duplicated by account id before anything is counted.</li>
+</ul>
+
+<h2><span class="mark" aria-hidden="true">## </span>When everything fails</h2>
+
+<p>The job retries 3 times. If all of them fail, the account would stay marked as "syncing" forever, and the screen would wait for a job that is gone. A separate failure handler runs after the last retry. It checks whether the account is still "syncing" and, if so, moves it to an error state. It runs as its own job with its own retries, so even if the database was down during the main job, the account still gets unstuck later. In the screen, a sync that never starts is shown as failed after 30 seconds.</p>
+
+<h2><span class="mark" aria-hidden="true">## </span>What I keep</h2>
+
+<ul>
+  <li>Cut a long job into steps that each lose little work when they fail. Not one giant step, and not thousands of tiny ones.</li>
+  <li>Make every step safe to run twice. Key writes by the run, and clean up after a failed run.</li>
+  <li>Store facts and compute totals from them. A total you add to breaks on the first retry.</li>
+  <li>Check every database error. A write that fails silently looks like success to the runner.</li>
+  <li>Treat a partial list as no list.</li>
+</ul>
+
+<p>None of these is new. What surprised me was the daily count: I fixed it once and was still wrong. The first fix made it safe to retry, and quietly made it wrong on a normal day. A second review caught it.</p>
+
+<hr>
+</main>
+<footer>
+  <p>Viral Shastri, backend and AI engineer. <a href="/blog/">More posts</a> · <a href="https://linkedin.com/in/viralshastri19">LinkedIn</a> · <a href="https://x.com/darkoships">X</a></p>
+</footer>
+</body>
+</html>

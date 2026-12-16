@@ -60,6 +60,11 @@ footer p{margin-top:1.5rem}
 <main id="main">
   <ul class="posts">
     <li>
+      <h2 style="margin:0"><a href="retry-safe-sync-jobs/">A sync job that fails halfway must not start over or count twice</a></h2>
+      <p class="meta">16 December 2026 · 6 min read</p>
+      <p>A background job reads up to thousands of pages from a paid API. How I made it safe to retry: steps of 50 pages, events written per run, and daily counts recounted from facts.</p>
+    </li>
+    <li>
       <h2 style="margin:0"><a href="booking-cap-race/">A day allowed 5 bookings. My code could save more.</a></h2>
       <p class="meta">3 December 2026 · 6 min read</p>
       <p>In a Node.js and MongoDB backend I built, a daily booking limit had a check-then-write race. Why I left it for a while, the three fixes I weighed, and the edge cases inside the one I picked.</p>
